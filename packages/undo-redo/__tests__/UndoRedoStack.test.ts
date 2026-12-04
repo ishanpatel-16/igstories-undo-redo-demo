@@ -3,8 +3,8 @@ import { UndoRedoStack } from '../src/UndoRedoStack'
 
 type Doc = { caption: string }
 
-const typed = (from: string, to: string) =>
-  new EditEvent<Doc>({ label: `Type ${to}`, before: { caption: from }, after: { caption: to }, at: 0 })
+const typed = (from: string, to: string, at = 0, mergeKey?: string) =>
+  new EditEvent<Doc>({ label: `Type ${to}`, mergeKey, before: { caption: from }, after: { caption: to }, at })
 
 describe('UndoRedoStack', () => {
   it('starts with nothing to undo or redo', () => {
@@ -58,4 +58,43 @@ describe('UndoRedoStack', () => {
     expect(stack.canUndo).toBe(false)
   })
 
+  describe('merging', () => {
+    it('folds steps with the same key inside the window into one edit', () => {
+      const stack = new UndoRedoStack<Doc>({ mergeWindowMs: 1000 })
+      stack.push(typed('', 'h', 0, 'caption'))
+      stack.push(typed('h', 'hi', 500, 'caption'))
+
+      const edit = stack.undo()
+      expect(edit?.before).toEqual({ caption: '' })
+      expect(edit?.after).toEqual({ caption: 'hi' })
+      expect(stack.canUndo).toBe(false)
+    })
+
+    it('keeps steps apart once the window has passed', () => {
+      const stack = new UndoRedoStack<Doc>({ mergeWindowMs: 1000 })
+      stack.push(typed('', 'h', 0, 'caption'))
+      stack.push(typed('h', 'hi', 1000, 'caption'))
+
+      stack.undo()
+      expect(stack.canUndo).toBe(true)
+    })
+
+    it('keeps steps with different keys apart', () => {
+      const stack = new UndoRedoStack<Doc>({ mergeWindowMs: 1000 })
+      stack.push(typed('', 'h', 0, 'caption'))
+      stack.push(typed('h', 'hi', 10, 'transform:1'))
+
+      stack.undo()
+      expect(stack.canUndo).toBe(true)
+    })
+
+    it('never merges steps without a key', () => {
+      const stack = new UndoRedoStack<Doc>({ mergeWindowMs: 1000 })
+      stack.push(typed('', 'h', 0))
+      stack.push(typed('h', 'hi', 10))
+
+      stack.undo()
+      expect(stack.canUndo).toBe(true)
+    })
+  })
 })

@@ -4,10 +4,12 @@
  */
 export type EditDoc = Record<string, unknown>
 
-/** How an edit is shown to the user. */
+/** How an edit is shown to the user, and which steps count as one edit. */
 export type EditDescription = {
   /** For the buttons, e.g. "Move poll". */
   label: string
+  /** Consecutive steps with the same key that arrive close together become one edit. */
+  mergeKey?: string
 }
 
 export type DescribeEdit<D extends EditDoc> = (prev: D, next: D, changedKeys: (keyof D & string)[]) => EditDescription
@@ -27,6 +29,7 @@ const DEFAULT_LABEL = 'Edit'
  */
 export class EditEvent<D extends EditDoc = EditDoc> {
   readonly label: string
+  readonly mergeKey?: string
   /** Old values of the changed fields: applying them undoes the edit. */
   readonly before: Partial<D>
   /** New values of the changed fields: applying them redoes the edit. */
@@ -35,6 +38,7 @@ export class EditEvent<D extends EditDoc = EditDoc> {
 
   constructor(init: EditEventInit<D>) {
     this.label = init.label
+    this.mergeKey = init.mergeKey
     this.before = init.before
     this.after = init.after
     this.at = init.at
@@ -57,5 +61,17 @@ export class EditEvent<D extends EditDoc = EditDoc> {
 
   get changedKeys(): (keyof D & string)[] {
     return Object.keys(this.after) as (keyof D & string)[]
+  }
+
+  /** This edit followed by a later step of the same gesture, as one edit. */
+  absorb(later: EditEvent<D>): EditEvent<D> {
+    return new EditEvent({
+      label: this.label,
+      mergeKey: this.mergeKey,
+      // The later step may change fields this one did not; their old values come from it.
+      before: { ...later.before, ...this.before },
+      after: { ...this.after, ...later.after },
+      at: later.at,
+    })
   }
 }

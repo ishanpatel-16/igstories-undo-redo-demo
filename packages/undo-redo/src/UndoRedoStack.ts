@@ -1,10 +1,13 @@
 import type { EditDoc, EditEvent } from './EditEvent'
 
 const DEFAULT_LIMIT = 100
+/** Typing arrives one character at a time; steps closer together than this are one edit. */
+const DEFAULT_MERGE_WINDOW_MS = 1200
 
 type UndoRedoStackOptions = {
   /** Most edits kept; the oldest fall off so memory stays bounded. */
   limit?: number
+  mergeWindowMs?: number
 }
 
 /**
@@ -17,14 +20,21 @@ export class UndoRedoStack<D extends EditDoc = EditDoc> {
   private undoStack: EditEvent<D>[] = []
   private redoStack: EditEvent<D>[] = []
   private readonly limit: number
+  private readonly mergeWindowMs: number
 
-  constructor({ limit = DEFAULT_LIMIT }: UndoRedoStackOptions = {}) {
+  constructor({ limit = DEFAULT_LIMIT, mergeWindowMs = DEFAULT_MERGE_WINDOW_MS }: UndoRedoStackOptions = {}) {
     this.limit = limit
+    this.mergeWindowMs = mergeWindowMs
   }
 
   push(edit: EditEvent<D>): void {
-    this.undoStack.push(edit)
-    if (this.undoStack.length > this.limit) this.undoStack.shift()
+    const top = this.nextUndo
+    if (top && this.isSameGesture(top, edit)) {
+      this.undoStack[this.undoStack.length - 1] = top.absorb(edit)
+    } else {
+      this.undoStack.push(edit)
+      if (this.undoStack.length > this.limit) this.undoStack.shift()
+    }
     this.redoStack = []
   }
 
@@ -57,5 +67,10 @@ export class UndoRedoStack<D extends EditDoc = EditDoc> {
 
   get nextRedo(): EditEvent<D> | undefined {
     return this.redoStack[this.redoStack.length - 1]
+  }
+
+  private isSameGesture(earlier: EditEvent<D>, later: EditEvent<D>): boolean {
+    const sameKey = earlier.mergeKey !== undefined && earlier.mergeKey === later.mergeKey
+    return sameKey && later.at - earlier.at < this.mergeWindowMs
   }
 }

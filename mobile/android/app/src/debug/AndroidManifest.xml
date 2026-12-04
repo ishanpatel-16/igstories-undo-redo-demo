@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- React Native's debug manifest declares ACCESS_LOCAL_NETWORK so the app can reach
+         Metro over the LAN (Android 17 prompts for it). This demo reaches Metro/API/CDN over
+         loopback via `adb reverse`, which is exempt, so drop the permission and its prompt. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" tools:node="remove" />
+</manifest>

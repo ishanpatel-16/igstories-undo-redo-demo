@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Use loopback + `adb reverse` instead of the emulator's 10.0.2.2 host alias.
+         Android 17 gates 10.0.2.2 behind the ACCESS_LOCAL_NETWORK runtime permission;
+         loopback is not gated, so the demo needs no extra permission. -->
+    <string name="react_native_dev_server_ip" translatable="false">localhost</string>
+</resources>

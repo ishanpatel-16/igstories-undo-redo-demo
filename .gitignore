@@ -1,0 +1,14 @@
+# Explanation website and write-up drafts (published separately, not part of the code)
+site/
+docs/
+
+# Local tooling
+.claude/
+.logs/
+.DS_Store
+
+# Dependencies and builds
+node_modules/
+dist/
+dist-demo/
+coverage/

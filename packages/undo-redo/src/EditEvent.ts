@@ -74,4 +74,9 @@ export class EditEvent<D extends EditDoc = EditDoc> {
       at: later.at,
     })
   }
+
+  /** The same edit with no merge key, so no later step can be folded into it. */
+  withoutMergeKey(): EditEvent<D> {
+    return new EditEvent({ label: this.label, before: this.before, after: this.after, at: this.at })
+  }
 }

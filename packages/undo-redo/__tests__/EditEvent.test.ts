@@ -54,3 +54,14 @@ describe('EditEvent.absorb', () => {
     expect(first.absorb(second).before).toEqual({ caption: '', stickers: [] })
   })
 })
+
+describe('EditEvent.withoutMergeKey', () => {
+  it('keeps the edit and drops the merge key', () => {
+    const edit = new EditEvent<Doc>({ label: 'Move', mergeKey: 'transform:1', before: {}, after: {}, at: 5 })
+    const standalone = edit.withoutMergeKey()
+
+    expect(standalone.mergeKey).toBeUndefined()
+    expect(standalone.label).toBe('Move')
+    expect(standalone.at).toBe(5)
+  })
+})

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import { inAppBrowser } from '../inAppBrowser';
 import { CloseIcon, MoreIcon } from './Icons';
+import { logError } from '../logError';
 
 const host = (u: string) => (u.match(/^https?:\/\/(?:www\.)?([^/?#:]+)/i) ?? [])[1] ?? u;
 
@@ -34,7 +35,7 @@ export function InAppBrowserHost() {
   const close = () =>
     Animated.timing(slide, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => inAppBrowser.close());
   const more = () => {
-    const openOutside = () => Linking.openURL(pageUrl).catch(() => {});
+    const openOutside = () => Linking.openURL(pageUrl).catch(logError('Opening the link in the browser'));
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         { options: ['Open in browser', 'Cancel'], cancelButtonIndex: 1 },

@@ -21,6 +21,7 @@ const styles = StyleSheet.create({
   grabber: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: '#6b6b6b', marginTop: 8, marginBottom: 12 },
   option: { paddingVertical: 16, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#3a3b3f' },
   optionText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  destructive: { color: '#ed4956' },
 });
 
 /** Own-story options sheet (the ⋯ menu): Delete / Cancel, bottom sheet. */
@@ -46,7 +47,7 @@ export function StoryOptionsSheet({ onDelete, onClose }: { onDelete: () => void;
           accessibilityRole="button"
           onPress={() => close(onDelete)}
           style={({ pressed }) => [styles.option, pressed && { backgroundColor: '#303135' }]}>
-          <Text style={[styles.optionText, { color: '#ed4956' }]}>Delete</Text>
+          <Text style={[styles.optionText, styles.destructive]}>Delete</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -90,13 +91,12 @@ export function CenteredAt({
           onSize?.(w, h);
         }
       }}
-      style={{
-        position: 'absolute',
-        left: x * width - (size?.w ?? 0) / 2,
-        top: y * height - (size?.h ?? 0) / 2,
-        maxWidth: width * 0.86,
-        opacity: size ? 1 : 0,
-      }}>
+      // Hidden until measured, so it never flashes off-centre on its first frame.
+      style={[
+        stk.placed,
+        !size && stk.unmeasured,
+        { left: x * width - (size?.w ?? 0) / 2, top: y * height - (size?.h ?? 0) / 2, maxWidth: width * 0.86 },
+      ]}>
       {children}
     </View>
   );
@@ -147,6 +147,8 @@ export function LinkChip({ text, width }: { text: string; width: number }) {
 }
 
 const stk = StyleSheet.create({
+  placed: { position: 'absolute' },
+  unmeasured: { opacity: 0 },
   text: {
     color: '#fff', fontWeight: '700', textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 },

@@ -2,6 +2,7 @@
 // stays on-platform: the link shim logs the tap, safety checks still apply, and time on page is recorded.
 import { Platform } from 'react-native';
 import { apiPostJson } from './api/client';
+import { logError } from './logError';
 
 export interface BrowserTarget {
   shimUrl: string; // what we load (shim -> safety check -> redirect)
@@ -42,6 +43,6 @@ export const inAppBrowser = {
     current = null;
     emit();
     // session telemetry: how long the viewer stayed on the linked page
-    apiPostJson('/api/v1/link/session/', { url, media_id: mediaId, dwell_ms: Date.now() - openedAt }).catch(() => {});
+    apiPostJson('/api/v1/link/session/', { url, media_id: mediaId, dwell_ms: Date.now() - openedAt }).catch(logError('Recording time on the linked page'));
   },
 };

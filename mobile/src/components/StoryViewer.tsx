@@ -20,7 +20,7 @@ function Scrim({ position, height, opacity }: { position: 'top' | 'bottom'; heig
       pointerEvents="none"
       width="100%"
       height={height}
-      style={{ position: 'absolute', left: 0, right: 0, [position]: 0 }}>
+      style={[styles.edgeShade, position === 'top' ? styles.atTop : styles.atBottom]}>
       <Defs>
         <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor="#000" stopOpacity={position === 'top' ? opacity : 0} />
@@ -206,8 +206,12 @@ function ReelPage({
     const text = reply.trim();
     setReply('');
     Keyboard.dismiss();
-    await storyStore.reply(item, text).catch(() => {});
-    setToast('Sent');
+    try {
+      await storyStore.reply(item, text);
+      setToast('Sent');
+    } catch {
+      setToast("Couldn't send");
+    }
     setTimeout(() => setToast(null), 1200);
   };
 
@@ -261,7 +265,7 @@ function ReelPage({
   const inset = !!creator?.background?.length && !creator.create_mode; // Background tool: photo sits on a gradient
 
   return (
-    <View style={{ width, flex: 1, backgroundColor: '#000' }}>
+    <View style={[styles.page, { width }]}>
       <View style={[styles.media, { height: mediaH, marginTop: insets.top }]}>
         {inset && <Grad colors={creator!.background!} />}
         <View style={inset ? styles.insetMedia : StyleSheet.absoluteFill}>
@@ -314,13 +318,13 @@ function ReelPage({
 
         {/* creator layer (polls, sliders, questions … are interactive) sits above the tap layer */}
         {hasCreatorLayer(creator) && (
-          <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 8, elevation: 8 }]}>
+          <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.creatorLayer]}>
             <CreatorLayer doc={creator!} W={width} H={mediaH} onBusy={setCreatorBusy} />
           </View>
         )}
 
         {/* visible link stickers sit above the tap layer so they can be tapped */}
-        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 9, elevation: 9 }]}>
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.linkLayer]}>
           {(item?.related_links ?? [])
             .filter(l => l.visible && l.box)
             .map(l => (
@@ -329,11 +333,11 @@ function ReelPage({
         </View>
 
 
-        <View style={[styles.chrome, { opacity: held ? 0 : 1 }]} pointerEvents="box-none">
+        <View style={[styles.chrome, held && styles.hidden]} pointerEvents="box-none">
           <View style={styles.progressRow} pointerEvents="none">
             {Array.from({ length: count }).map((_, i) => (
               <View key={i} style={styles.track}>
-                {idx !== null && i < idx && <View style={[styles.fill, { width: '100%' }]} />}
+                {idx !== null && i < idx && <View style={[styles.fill, styles.fillComplete]} />}
                 {i === idx && (
                   <Animated.View
                     style={[styles.fill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]}
@@ -344,10 +348,10 @@ function ReelPage({
           </View>
           <View style={styles.header} pointerEvents="box-none">
             <Image source={{ uri: reel.user.profile_pic_url }} style={styles.headerAvatar} />
-            <View style={{ flex: 1, marginLeft: 10 }}>
+            <View style={styles.headerText}>
               <View style={styles.row}>
                 <Text style={styles.username}>{reel.user.username}</Text>
-                {reel.user.is_verified && <View style={{ marginLeft: 4 }}><VerifiedBadge size={13} /></View>}
+                {reel.user.is_verified && <View style={styles.verified}><VerifiedBadge size={13} /></View>}
                 {item && <Text style={styles.time}>{timeAgo(item.taken_at)}</Text>}
                 {item?.audience === 'besties' && (
                   <View style={styles.cfBadge}>
@@ -356,7 +360,7 @@ function ReelPage({
                 )}
               </View>
               {music && (
-                <View style={[styles.row, { marginTop: 3 }]}>
+                <View style={[styles.row, styles.subtitleRow]}>
                   <MusicBarsIcon size={13} />
                   <Text numberOfLines={1} style={styles.music}>
                     {' '}{music.display_artist} · {music.title}
@@ -367,7 +371,7 @@ function ReelPage({
             </View>
             <Pressable
               hitSlop={10}
-              style={{ marginRight: 18 }}
+              style={styles.optionsButton}
               accessibilityLabel="Story options"
               onPress={() => isOwn && setMenu('options')}>
               <MenuLinesIcon size={28} />
@@ -388,7 +392,7 @@ function ReelPage({
       <View
         style={[
           styles.footer,
-          kb ? { position: 'absolute', left: 0, right: 0, bottom: kb, backgroundColor: '#000' } : null,
+          kb ? [styles.footerOverKeyboard, { bottom: kb }] : null,
         ]}>
         <TextInput
           style={styles.input}
@@ -443,14 +447,12 @@ function CubePage({ index, scrollX, width, children }: { index: number; scrollX:
   const shade = scrollX.interpolate({ inputRange, outputRange: [0.6, 0, 0.6], extrapolate: 'clamp' });
   return (
     <Animated.View
-      style={{
-        width,
-        flex: 1,
-        backfaceVisibility: 'hidden',
-        transform: [{ perspective: width * 2.2 }, { translateX: pivot }, { rotateY }, { translateX: negPivot }],
-      }}>
+      style={[
+        styles.cubeFace,
+        { width, transform: [{ perspective: width * 2.2 }, { translateX: pivot }, { rotateY }, { translateX: negPivot }] },
+      ]}>
       {children}
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: shade }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.cubeShade, { opacity: shade }]} />
     </Animated.View>
   );
 }
@@ -542,9 +544,9 @@ export function StoryViewer({
           styles.viewer,
           {
             opacity: open,
-            borderRadius: dragging ? 16 : 0,
             transform: [{ translateY: dragY }, { scale }],
           },
+          dragging && styles.viewerDragging,
         ]}>
         <Animated.FlatList
           ref={listRef}
@@ -594,6 +596,22 @@ export function StoryViewer({
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#000' },
+  edgeShade: { position: 'absolute', left: 0, right: 0 },
+  atTop: { top: 0 },
+  atBottom: { bottom: 0 },
+  creatorLayer: { zIndex: 8, elevation: 8 },
+  linkLayer: { zIndex: 9, elevation: 9 },
+  hidden: { opacity: 0 },
+  fillComplete: { width: '100%' },
+  headerText: { flex: 1, marginLeft: 10 },
+  verified: { marginLeft: 4 },
+  subtitleRow: { marginTop: 3 },
+  optionsButton: { marginRight: 18 },
+  footerOverKeyboard: { position: 'absolute', left: 0, right: 0, backgroundColor: '#000' },
+  cubeFace: { flex: 1, backfaceVisibility: 'hidden' },
+  cubeShade: { backgroundColor: '#000' },
+  viewerDragging: { borderRadius: 16 },
   viewer: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
   media: { width: '100%', borderRadius: 10, overflow: 'hidden', backgroundColor: '#111' },
   insetMedia: { position: 'absolute', left: '8%', right: '8%', top: '12%', bottom: '12%', borderRadius: 10, overflow: 'hidden' },

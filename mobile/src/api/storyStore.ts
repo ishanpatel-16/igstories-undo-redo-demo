@@ -8,6 +8,7 @@ import { Dimensions, PixelRatio } from 'react-native';
 import NativeIGMediaCache from '../../specs/NativeIGMediaCache';
 import { apiGet, apiPost, apiPostJson, apiUpload, seedEtag } from './client';
 import type { ImageCandidate, Reel, ReelsMediaResponse, ReelsTrayResponse, StoryItem } from './types';
+import { logError } from '../logError';
 
 const TRAY_PATH = '/api/v1/feed/reels_tray/';
 const HYDRATE_BATCH = 5;
@@ -240,7 +241,7 @@ class StoryStore {
     if (!res.did_delete) {
       throw new Error('delete failed');
     }
-    await this.loadTray().catch(() => {});
+    await this.loadTray().catch(logError('Refreshing the story tray'));
     await this.refreshReel(ownerId);
   }
 

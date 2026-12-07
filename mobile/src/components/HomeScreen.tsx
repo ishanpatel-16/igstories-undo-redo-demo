@@ -8,6 +8,7 @@ import { Avatar, ringFor } from './Avatar';
 import {
   BookmarkIcon, CommentIcon, HeartIcon, MenuLinesIcon, PlusIcon, RepostIcon, SendIcon, VerifiedBadge,
 } from './Icons';
+import { logError } from '../logError';
 
 const TRAY_AVATAR = 88;
 
@@ -26,7 +27,7 @@ function TrayItem({ reel, onPress }: { reel: Reel; onPress: () => void }) {
 function YourStory({ me, ownReel, onOpen, onAdd }: { me?: IGUser; ownReel?: Reel; onOpen: () => void; onAdd: () => void }) {
   return (
     <View style={styles.trayItem}>
-      <View style={{ width: TRAY_AVATAR, height: TRAY_AVATAR, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={styles.trayAvatar}>
         {me &&
           (ownReel ? (
             <Avatar uri={me.hd_profile_pic_url_info.url} size={TRAY_AVATAR} ring={ringFor(ownReel)} onPress={onOpen} />
@@ -54,25 +55,25 @@ function Post({ media, reel, onAvatar }: { media: FeedMedia; reel?: Reel; onAvat
     <View style={styles.post}>
       <View style={styles.postHeader}>
         <Avatar uri={media.user.profile_pic_url} size={40} ring={reel ? ringFor(reel) : 'none'} onPress={reel ? onAvatar : undefined} />
-        <View style={{ flex: 1, marginLeft: 10 }}>
+        <View style={styles.postAuthor}>
           <View style={styles.row}>
             <Text style={styles.bold}>{media.user.username}</Text>
-            {media.user.is_verified && <View style={{ marginLeft: 4 }}><VerifiedBadge /></View>}
+            {media.user.is_verified && <View style={styles.verified}><VerifiedBadge /></View>}
             <Text style={styles.muted}> · {timeAgo(media.taken_at)}</Text>
           </View>
         </View>
         <Pressable style={styles.followBtn}>
           <Text style={styles.followText}>Follow</Text>
         </Pressable>
-        <View style={{ marginLeft: 14 }}>
+        <View style={styles.postMenu}>
           <MenuLinesIcon size={26} />
         </View>
       </View>
-      <View style={{ width, height: h, backgroundColor: '#111' }}>
+      <View style={[styles.postMedia, { width, height: h }]}>
         <Image source={{ uri: media.preview }} blurRadius={12} style={StyleSheet.absoluteFill} />
         <Image
           source={{ uri: cand.url }}
-          style={[StyleSheet.absoluteFill, { opacity: loaded ? 1 : 0 }]}
+          style={[StyleSheet.absoluteFill, !loaded && styles.hidden]}
           onLoad={() => setLoaded(true)}
         />
       </View>
@@ -86,7 +87,7 @@ function Post({ media, reel, onAvatar }: { media: FeedMedia; reel?: Reel; onAvat
         <RepostIcon size={25} />
         <Text style={styles.count}>{compactCount(media.reshare_count)}</Text>
         <SendIcon size={25} />
-        <View style={{ flex: 1 }} />
+        <View style={styles.spacer} />
         <BookmarkIcon size={25} />
       </View>
       <Text style={styles.caption}>
@@ -113,10 +114,10 @@ export function HomeScreen({
 
   const load = async () => {
     await Promise.all([
-      storyStore.loadTray().catch(() => {}),
+      storyStore.loadTray().catch(logError('Refreshing the story tray')),
       apiGet<TimelineResponse>('/api/v1/feed/timeline/').then(({ data }) => setFeed(data.feed_items.map(f => f.media_or_ad))),
       apiGet<{ user: IGUser }>('/api/v1/accounts/current_user/').then(({ data }) => setMe(data.user)),
-    ]).catch(() => {});
+    ]).catch(logError('Refreshing the feed'));
   };
 
   useEffect(() => {
@@ -164,7 +165,7 @@ export function HomeScreen({
         await load();
         setRefreshing(false);
       }}
-      contentContainerStyle={{ paddingBottom: 120 }}
+      contentContainerStyle={styles.feedContent}
       renderItem={({ item }) => {
         const reelIndex = tray.findIndex(r => r.user.pk === item.user.pk);
         return <Post media={item} reel={tray[reelIndex]} onAvatar={() => onOpenStory(reelIndex)} />;
@@ -181,6 +182,7 @@ const styles = StyleSheet.create({
   wordmark: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
   tray: { paddingHorizontal: 8, paddingVertical: 8, gap: 12 },
   trayItem: { alignItems: 'center', width: TRAY_AVATAR + 6 },
+  trayAvatar: { width: TRAY_AVATAR, height: TRAY_AVATAR, alignItems: 'center', justifyContent: 'center' },
   trayName: { color: '#f5f5f5', fontSize: 12.5, marginTop: 5, maxWidth: TRAY_AVATAR + 6 },
   dim: { color: '#a8a8a8' },
   yourStoryImg: { width: TRAY_AVATAR - 6, height: TRAY_AVATAR - 6, borderRadius: TRAY_AVATAR },
@@ -190,6 +192,12 @@ const styles = StyleSheet.create({
   },
   post: { marginTop: 8, marginBottom: 12 },
   postHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  postAuthor: { flex: 1, marginLeft: 10 },
+  verified: { marginLeft: 4 },
+  postMenu: { marginLeft: 14 },
+  postMedia: { backgroundColor: '#111' },
+  hidden: { opacity: 0 },
+  spacer: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
   bold: { color: '#f5f5f5', fontWeight: '600', fontSize: 14 },
   muted: { color: '#a8a8a8', fontSize: 14 },
@@ -198,4 +206,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10, gap: 6 },
   count: { color: '#f5f5f5', fontWeight: '600', fontSize: 14, marginRight: 10 },
   caption: { color: '#f5f5f5', paddingHorizontal: 12, paddingTop: 6, fontSize: 14, lineHeight: 19 },
+  feedContent: { paddingBottom: 120 },
 });

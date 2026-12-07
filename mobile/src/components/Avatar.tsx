@@ -43,10 +43,13 @@ export function Avatar({ uri, size, ring = 'none', onPress }: { uri: string; siz
         </Svg>
       )}
       <View style={[styles.center, { width: size, height: size }]}>
-        <Image source={{ uri }} style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: '#222' }} />
+        <Image source={{ uri }} style={[styles.photo, { width: inner, height: inner, borderRadius: inner / 2 }]} />
       </View>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({ center: { alignItems: 'center', justifyContent: 'center' } });
+const styles = StyleSheet.create({
+  center: { alignItems: 'center', justifyContent: 'center' },
+  photo: { backgroundColor: '#222' },
+});

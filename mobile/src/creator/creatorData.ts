@@ -244,8 +244,11 @@ export const countdownUnits = (end: number, now = Date.now()) => (countdownParts
 
 /** Stable pseudo-random poll/slider "results" so a viewer's vote lands among other votes. */
 export function seededVotes(id: string, n: number) {
+  // A 32-bit string hash: the bit operations keep it an unsigned int and slice 5 bits per option.
   let h = 0
+  // eslint-disable-next-line no-bitwise
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  // eslint-disable-next-line no-bitwise
   return Array.from({ length: n }, (_, i) => 3 + ((h >> (i * 5)) % 17))
 }
 

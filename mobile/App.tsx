@@ -17,6 +17,7 @@ import type { Person } from './src/creator/panels';
 import { useCreatorSettings } from './src/creator/settings';
 import { StoryCamera } from './src/creator/StoryCamera';
 import { TabBar } from './src/components/TabBar';
+import { logError } from './src/logError';
 
 // Paint the last-known tray synchronously from native disk before the first network response.
 storyStore.hydrateFromDisk();
@@ -89,10 +90,10 @@ export default function App() {
   );
 
   useEffect(() => {
-    apiGet<{ user: IGUser }>('/api/v1/accounts/current_user/').then(({ data }) => setMe(data.user)).catch(() => {});
+    apiGet<{ user: IGUser }>('/api/v1/accounts/current_user/').then(({ data }) => setMe(data.user)).catch(logError('Loading the current user'));
     const sub = AppState.addEventListener('change', s => {
       if (s === 'active') {
-        storyStore.loadTray().catch(() => {});
+        storyStore.loadTray().catch(logError('Refreshing the story tray'));
       } else {
         storyStore.flushSeen();
       }

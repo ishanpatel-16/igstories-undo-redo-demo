@@ -2,3 +2,4 @@ export { EditEvent, type DescribeEdit, type EditDescription, type EditDoc } from
 export { EditRecorder } from './EditRecorder'
 export { UndoRedoStack } from './UndoRedoStack'
 export { describeStoryEdit, type StoryEditDoc } from './storyEdits'
+export { useUndoRedo } from './useUndoRedo'

@@ -9,6 +9,14 @@
     "test": "jest",
     "typecheck": "tsc --noEmit"
   },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
   "jest": {
     "testEnvironment": "node"
   },

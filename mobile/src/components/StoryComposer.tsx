@@ -22,7 +22,7 @@ import {
   type Editable, type Person, type TextDraft, type TrayPick,
 } from '../creator/panels';
 import { Boomerang, DrawingLayer, EFFECT_TINT, Grad, Placed, StickerBody, Swatch } from '../creator/render';
-import { UndoRedoButtons } from '../creator/UndoRedoControls';
+import { DeletedToast, UndoRedoButtons } from '../creator/UndoRedoControls';
 import { AtIcon, ChevronIcon, CloseIcon, DownloadIcon, RailMoreIcon, RailMusicIcon, SquiggleIcon, StickerIcon } from './Icons';
 import { CenteredAt, LinkChip } from './StoryLinks';
 
@@ -196,6 +196,7 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
   const [railOpen, setRailOpen] = useState(false);
   const [suggestDismissed, setSuggestDismissed] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [deletedToastKey, setDeletedToastKey] = useState(0); // 0 = hidden; a new key restarts the toast
   const [linkDraft, setLinkDraft] = useState({ url: '', text: '' });
   const [dragging, setDragging] = useState<null | { overTrash: boolean }>(null);
   const [gesturing, setGesturing] = useState(false); // a finger is down on a sticker / link
@@ -229,6 +230,7 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
   }, []);
   // A drag, pinch or background preview is recorded once, when it ends.
   const history = useUndoRedo(storyDoc, applyStoryPatch, { describe: describeStoryEdit, paused: gesturing || panel?.t === 'background' });
+  const hideDeletedToast = () => setDeletedToastKey(0);
   // The draw toolbar has its own undo. When the newest edit is a stroke it goes through the shared
   // stacks, so redo still works; otherwise it just erases the last stroke.
   const undoStroke = () => {
@@ -239,6 +241,7 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
   // ---- sticker ops
   const update = (id: string, p: Partial<CreatorSticker>) => {
     if ((p as { id?: string }).id === '__delete__') {
+      setDeletedToastKey(key => key + 1);
       return remove(id);
     }
     setStickers(l => l.map(s => (s.id === id ? ({ ...s, ...p } as CreatorSticker) : s)));
@@ -556,6 +559,9 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
             </>
           )}
           {aiLabel && <View pointerEvents="none" style={styles.aiLabel}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 3 * u }}>AI info</Text></View>}
+          {deletedToastKey > 0 && chrome && !dragging && (
+            <DeletedToast key={deletedToastKey} bottom={22 * u} onExpire={hideDeletedToast} onUndo={() => { hideDeletedToast(); history.undo(); }} />
+          )}
           {toast && <View style={styles.toast} pointerEvents="none"><Text style={{ color: '#fff', fontWeight: '600' }}>{toast}</Text></View>}
         </View>
 

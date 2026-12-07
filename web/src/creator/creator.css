@@ -183,6 +183,11 @@ input.ct-cd-name::placeholder { color: rgba(255,255,255,.55); }
 .ct-history button svg { width: 52%; height: 52%; }
 .ct-history button:disabled { opacity: .35; cursor: default; }
 .ct-history-rule { height: 1px; margin: 0 2.2cqw; background: rgba(255,255,255,.16); }
+.ct-deleted { position: absolute; left: 50%; bottom: 22cqw; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-radius: 10px; background: rgba(38,38,38,.94); color: #fff; font-weight: 600; font-size: 14px; white-space: nowrap; animation: ct-deleted-in .18s ease-out, ct-deleted-out .16s ease-in 3.84s forwards; }
+.ct-deleted button { color: #4d9bf6; font-weight: 700; font-size: 14px; }
+@keyframes ct-deleted-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+@keyframes ct-deleted-out { to { opacity: 0; transform: translate(-50%, 10px); } }
+@media (prefers-reduced-motion: reduce) { .ct-deleted { animation-duration: 1ms; } }
 .ct-aa { font-size: 5cqw; font-weight: 400; letter-spacing: -.02em; line-height: 1; }
 .ct-bg-dot { width: 6.4cqw; height: 6.4cqw; border-radius: 50%; box-shadow: 0 0 0 .55cqw #fff; }
 .ct-close { position: absolute; top: 2.8cqw; left: 3cqw; z-index: 6; }

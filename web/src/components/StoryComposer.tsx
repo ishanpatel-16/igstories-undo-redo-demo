@@ -13,7 +13,7 @@ import {
   type Person, type TextDraft, type TrayPick,
 } from '../creator/panels'
 import { DrawingLayer, EFFECT_CSS, gradientCss, StickerBody, stickerTransform } from '../creator/render'
-import { UndoRedoButtons } from '../creator/UndoRedoControls'
+import { DeletedToast, UndoRedoButtons } from '../creator/UndoRedoControls'
 import { AtIcon, ChevronIcon, CloseIcon, DownloadIcon, RailMoreIcon, RailMusicIcon, SquiggleIcon, StickerIcon } from './Icons'
 import { LinkStickerView } from './StoryLinks'
 
@@ -98,6 +98,7 @@ export function StoryComposer({
   const [railOpen, setRailOpen] = useState(false)
   const [suggestDismissed, setSuggestDismissed] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [deletedToastKey, setDeletedToastKey] = useState(0) // 0 = hidden; a new key restarts the toast
   const [linkDraft, setLinkDraft] = useState({ url: '', text: '' })
   // draw
   const [brush, setBrush] = useState<BrushTool>('pen')
@@ -132,6 +133,7 @@ export function StoryComposer({
   }, [])
   // A drag, pinch or background preview is recorded once, when it ends.
   const history = useUndoRedo(storyDoc, applyStoryPatch, { describe: describeStoryEdit, paused: gesturing || panel?.t === 'background' })
+  const hideDeletedToast = () => setDeletedToastKey(0)
   // The draw toolbar has its own undo. When the newest edit is a stroke it goes through the shared
   // stacks, so redo still works; otherwise it just erases the last stroke.
   const undoStroke = () => {
@@ -225,6 +227,7 @@ export function StoryComposer({
     setGesturing(false)
     if (trashHot) {
       remove(st.id)
+      setDeletedToastKey((key) => key + 1)
       setTrashHot(false)
       return
     }
@@ -569,6 +572,9 @@ export function StoryComposer({
               onShare={(cf, sent) => { if (sent.length) flash(`Sent to ${sent.length}`); share(cf) }} />
           )}
           {panel?.t === 'discard' && <DiscardDialog onDiscard={onCancel} onSave={saveDraft} onKeep={() => setPanel(null)} />}
+          {deletedToastKey > 0 && !panel && !dragging && (
+            <DeletedToast key={deletedToastKey} onExpire={hideDeletedToast} onUndo={() => { hideDeletedToast(); history.undo() }} />
+          )}
           {toast && <div className="ct-toast">{toast}</div>}
           <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => onPhotoPicked(e.target.files?.[0])} />
         </div>

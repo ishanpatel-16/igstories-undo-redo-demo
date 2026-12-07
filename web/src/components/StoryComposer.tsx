@@ -1,7 +1,8 @@
 // Story editor ("Add to story"): the media (photo / Create-mode gradient / Layout grid) plus everything from the
 // right-hand tool rail — Text, Stickers, Audio, Mention, Background, Draw, Download, More — then Your story /
 // Close Friends / Share.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { describeStoryEdit, useUndoRedo, type StoryEditDoc } from '@stories/undo-redo'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   defaultSticker, LAYOUTS, songById, SONGS, strokeHit,
   type BrushTool, type CreatorDoc, type CreatorMusic, type CreatorSticker, type Song, type StickerData, type Stroke,
@@ -12,6 +13,7 @@ import {
   type Person, type TextDraft, type TrayPick,
 } from '../creator/panels'
 import { DrawingLayer, EFFECT_CSS, gradientCss, StickerBody, stickerTransform } from '../creator/render'
+import { UndoRedoButtons } from '../creator/UndoRedoControls'
 import { AtIcon, ChevronIcon, CloseIcon, DownloadIcon, RailMoreIcon, RailMusicIcon, SquiggleIcon, StickerIcon } from './Icons'
 import { LinkStickerView } from './StoryLinks'
 
@@ -41,6 +43,7 @@ export interface ComposeDraft {
 }
 
 type LinkSt = { id: string; url: string; text: string; x: number; y: number; w: number; h: number }
+type StoryDoc = StoryEditDoc<CreatorSticker, LinkSt, Stroke, CreatorMusic>
 type Editable = Parameters<typeof StickerEditor>[0]['initial']
 type Panel =
   | null
@@ -103,6 +106,7 @@ export function StoryComposer({
   const [liveStroke, setLiveStroke] = useState<Stroke | null>(null)
   // drag / pinch
   const [dragging, setDragging] = useState<string | null>(null)
+  const [gesturing, setGesturing] = useState(false) // a pointer is down on a sticker / link
   const [trashHot, setTrashHot] = useState(false)
   const card = useRef<HTMLDivElement>(null)
   const photoFiles = useRef<Record<string, File>>(draft?.photoFiles ?? {})
@@ -115,6 +119,25 @@ export function StoryComposer({
     window.setTimeout(() => setToast(null), 2200)
   }
 
+  // ---- undo / redo (@stories/undo-redo): the story's editable layers, and how to write them back
+  const storyDoc: StoryDoc = { stickers, links, drawings, background, music, caption }
+  const applyStoryPatch = useCallback((patch: Partial<StoryDoc>) => {
+    if (patch.stickers) setStickers(patch.stickers)
+    if (patch.links) setLinks(patch.links)
+    if (patch.drawings) setDrawings(patch.drawings)
+    if (patch.caption !== undefined) setCaption(patch.caption)
+    // "No background" and "no music" are undefined values, so these check for the key instead.
+    if ('background' in patch) setBackground(patch.background)
+    if ('music' in patch) setMusic(patch.music)
+  }, [])
+  // A drag, pinch or background preview is recorded once, when it ends.
+  const history = useUndoRedo(storyDoc, applyStoryPatch, { describe: describeStoryEdit, paused: gesturing || panel?.t === 'background' })
+  // The draw toolbar has its own undo. When the newest edit is a stroke it goes through the shared
+  // stacks, so redo still works; otherwise it just erases the last stroke.
+  const undoStroke = () => {
+    if (history.nextUndo?.changedKeys.includes('drawings')) return history.undo()
+    setDrawings((strokes) => strokes.slice(0, -1))
+  }
   // ---- media URLs (create + revoke in the same effect: StrictMode-safe)
   useEffect(() => {
     if (!file) return
@@ -167,6 +190,7 @@ export function StoryComposer({
       return
     }
     g.current = { id, ptrs: new Map([[e.pointerId, p]]), start: { x: s.x, y: s.y, scale: sc, rot: rt }, from: p, moved: false }
+    setGesturing(true)
   }
   const onCardMove = (e: React.PointerEvent) => {
     if (panel?.t === 'draw') return drawMove(e)
@@ -198,6 +222,7 @@ export function StoryComposer({
     if (st.ptrs.size) return
     g.current = null
     setDragging(null)
+    setGesturing(false)
     if (trashHot) {
       remove(st.id)
       setTrashHot(false)
@@ -454,6 +479,7 @@ export function StoryComposer({
                 <button className="ct-rail-btn" onClick={() => setRailOpen(!railOpen)} aria-label={railOpen ? 'Show fewer tools' : 'Show more tools'}>
                   <span className="ct-rail-icon ct-rail-pill"><ChevronIcon up={railOpen} /></span>
                 </button>
+                <UndoRedoButtons history={history} />
               </div>
               {(mentionsHidden.length > 0 || aiLabel || commentsOff) && (
                 <div className="ct-flags">
@@ -481,7 +507,7 @@ export function StoryComposer({
               <div className="ct-draw-surface" onPointerDown={drawDown} />
               <DrawToolbar
                 tool={brush} setTool={setBrush} color={brushColor} setColor={setBrushColor} size={brushSize} setSize={setBrushSize}
-                canUndo={drawings.length > 0} onUndo={() => setDrawings((l) => l.slice(0, -1))} onDone={() => setPanel(null)}
+                canUndo={drawings.length > 0} onUndo={undoStroke} onDone={() => setPanel(null)}
               />
             </>
           )}

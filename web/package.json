@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@stories/undo-redo": "file:../packages/undo-redo",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

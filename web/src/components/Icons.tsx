@@ -148,6 +148,16 @@ export const LinkIcon = ({ size, ...p }: P) => (
     <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.6-1.6" />
   </svg>
 )
+export const UndoIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.4} {...p}>
+    <path d="M8.5 4.5 3.5 9.5l5 5M3.5 9.5h11a5 5 0 0 1 0 10H10" />
+  </svg>
+)
+export const RedoIcon = ({ size, ...p }: P) => (
+  <svg {...base(size)} strokeWidth={2.4} {...p}>
+    <path d="M15.5 4.5l5 5-5 5M20.5 9.5h-11a5 5 0 0 0 0 10H14" />
+  </svg>
+)
 export const ChevronIcon = ({ size, up, ...p }: P & { up?: boolean }) => (
   <svg {...base(size)} strokeWidth={2.4} {...p}>
     <path d={up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />

@@ -178,6 +178,11 @@ input.ct-cd-name::placeholder { color: rgba(255,255,255,.55); }
 .ct-rail-pill { height: 6.6cqw; border-radius: 3.3cqw; }
 .ct-rail-pill svg { width: 44%; height: 70%; }
 .ct-rail-label { color: #fff; font-weight: 700; font-size: 3.4cqw; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.ct-history { margin-top: 2.2cqw; width: 10.8cqw; display: flex; flex-direction: column; border-radius: 5.4cqw; background: rgba(28,28,28,.42); backdrop-filter: blur(14px); overflow: hidden; }
+.ct-history button { height: 10.8cqw; display: grid; place-items: center; color: #fff; transition: opacity .15s; }
+.ct-history button svg { width: 52%; height: 52%; }
+.ct-history button:disabled { opacity: .35; cursor: default; }
+.ct-history-rule { height: 1px; margin: 0 2.2cqw; background: rgba(255,255,255,.16); }
 .ct-aa { font-size: 5cqw; font-weight: 400; letter-spacing: -.02em; line-height: 1; }
 .ct-bg-dot { width: 6.4cqw; height: 6.4cqw; border-radius: 50%; box-shadow: 0 0 0 .55cqw #fff; }
 .ct-close { position: absolute; top: 2.8cqw; left: 3cqw; z-index: 6; }

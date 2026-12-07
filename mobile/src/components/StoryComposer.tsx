@@ -3,7 +3,8 @@
 // right-hand tool rail — Text, Stickers, Audio, Mention, Background, Draw, Download, More — then Your story /
 // Close Friends / Share.
 // Mirrors web/src/components/StoryComposer.tsx; the creator layer is stored as JSON (`story_creator`).
-import React, { useMemo, useRef, useState } from 'react';
+import { describeStoryEdit, useUndoRedo, type StoryEditDoc } from '@stories/undo-redo';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Image, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, Share, StyleSheet, Text,
   TextInput, View, useWindowDimensions,
@@ -21,6 +22,7 @@ import {
   type Editable, type Person, type TextDraft, type TrayPick,
 } from '../creator/panels';
 import { Boomerang, DrawingLayer, EFFECT_TINT, Grad, Placed, StickerBody, Swatch } from '../creator/render';
+import { UndoRedoButtons } from '../creator/UndoRedoControls';
 import { AtIcon, ChevronIcon, CloseIcon, DownloadIcon, RailMoreIcon, RailMusicIcon, SquiggleIcon, StickerIcon } from './Icons';
 import { CenteredAt, LinkChip } from './StoryLinks';
 
@@ -49,6 +51,7 @@ export interface ComposeDraft {
 }
 
 type LinkSt = { id: string; url: string; text: string; x: number; y: number; w: number; h: number };
+type StoryDoc = StoryEditDoc<CreatorSticker, LinkSt, Stroke, CreatorMusic>;
 type Panel =
   | null
   | { t: 'text'; id?: string }
@@ -67,13 +70,13 @@ const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 
 // ----------------------------------------------------------------------------- editable creator sticker
 /** Drag with one finger, pinch/rotate with two, tap to edit, drop on the trash to delete. */
-function EditableSticker({ s, W, H, u, hidden, meAvatar, onChange, onTap, onDrag, onSize }: {
+function EditableSticker({ s, W, H, u, hidden, meAvatar, onChange, onTap, onDrag, onGesture, onSize }: {
   s: CreatorSticker; W: number; H: number; u: number; hidden?: boolean; meAvatar?: string;
   onChange: (p: Partial<CreatorSticker>) => void; onTap: () => void;
-  onDrag: (state: null | { overTrash: boolean }) => void; onDelete?: () => void; onSize?: (w: number, h: number) => void;
+  onDrag: (state: null | { overTrash: boolean }) => void; onGesture: (active: boolean) => void; onDelete?: () => void; onSize?: (w: number, h: number) => void;
 }) {
-  const latest = useRef({ s, onChange, onTap, onDrag, W, H });
-  latest.current = { s, onChange, onTap, onDrag, W, H };
+  const latest = useRef({ s, onChange, onTap, onDrag, onGesture, W, H });
+  latest.current = { s, onChange, onTap, onDrag, onGesture, W, H };
   const g0 = useRef({ x: 0, y: 0, scale: 1, rot: 0, t: 0, moved: false, dist: 0, ang: 0, pinch: false });
   const pan = useMemo(
     () =>
@@ -83,6 +86,7 @@ function EditableSticker({ s, W, H, u, hidden, meAvatar, onChange, onTap, onDrag
         onPanResponderGrant: () => {
           const c = latest.current.s;
           g0.current = { x: c.x, y: c.y, scale: c.scale, rot: c.rot, t: Date.now(), moved: false, dist: 0, ang: 0, pinch: false };
+          latest.current.onGesture(true);
         },
         onPanResponderMove: (e, g) => {
           const { onChange: change, onDrag: drag, W: w, H: h, s: c } = latest.current;
@@ -121,9 +125,11 @@ function EditableSticker({ s, W, H, u, hidden, meAvatar, onChange, onTap, onDrag
           if (g0.current.moved && !g0.current.pinch && y > 0.88 && Math.abs(x - 0.5) < 0.14) {
             latest.current.onChange({ id: '__delete__' } as Partial<CreatorSticker>);
           }
+          latest.current.onGesture(false);
         },
         onPanResponderTerminate: () => {
           latest.current.onDrag(null);
+          latest.current.onGesture(false);
         },
       }),
     [],
@@ -138,8 +144,8 @@ function EditableSticker({ s, W, H, u, hidden, meAvatar, onChange, onTap, onDrag
 }
 
 /** A link sticker the poster can drag; reports its measured size so the server knows its box. */
-function DraggableLink({ l, width, height, onMove, onSize }: {
-  l: LinkSt; width: number; height: number; onMove: (x: number, y: number) => void; onSize: (w: number, h: number) => void;
+function DraggableLink({ l, width, height, onMove, onGesture, onSize }: {
+  l: LinkSt; width: number; height: number; onMove: (x: number, y: number) => void; onGesture: (active: boolean) => void; onSize: (w: number, h: number) => void;
 }) {
   const start = useRef({ x: l.x, y: l.y });
   const pos = useRef({ x: l.x, y: l.y });
@@ -149,8 +155,11 @@ function DraggableLink({ l, width, height, onMove, onSize }: {
       onStartShouldSetPanResponder: () => true,
       onPanResponderGrant: () => {
         start.current = { ...pos.current };
+        onGesture(true);
       },
       onPanResponderMove: (_, g) => onMove(clamp(start.current.x + g.dx / width, 0.05, 0.95), clamp(start.current.y + g.dy / height, 0.05, 0.95)),
+      onPanResponderRelease: () => onGesture(false),
+      onPanResponderTerminate: () => onGesture(false),
     }),
   ).current;
   return (
@@ -189,7 +198,8 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
   const [toast, setToast] = useState<string | null>(null);
   const [linkDraft, setLinkDraft] = useState({ url: '', text: '' });
   const [dragging, setDragging] = useState<null | { overTrash: boolean }>(null);
-  const linkSizes = useRef<Record<string, [number, number]>>({}); // measured on layout
+  const [gesturing, setGesturing] = useState(false); // a finger is down on a sticker / link
+  const linkSizes = useRef<Record<string, [number, number]>>({}); // measured, not an edit
   // draw
   const [brush, setBrush] = useState<BrushTool>('pen');
   const [brushColor, setBrushColor] = useState('#ffffff');
@@ -204,6 +214,26 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
   const flash = (m: string) => {
     setToast(m);
     setTimeout(() => setToast(null), 2200);
+  };
+
+  // ---- undo / redo (@stories/undo-redo): the story's editable layers, and how to write them back
+  const storyDoc: StoryDoc = { stickers, links, drawings, background, music, caption };
+  const applyStoryPatch = useCallback((patch: Partial<StoryDoc>) => {
+    if (patch.stickers) { setStickers(patch.stickers); }
+    if (patch.links) { setLinks(patch.links); }
+    if (patch.drawings) { setDrawings(patch.drawings); }
+    if (patch.caption !== undefined) { setCaption(patch.caption); }
+    // "No background" and "no music" are undefined values, so these check for the key instead.
+    if ('background' in patch) { setBackground(patch.background); }
+    if ('music' in patch) { setMusic(patch.music); }
+  }, []);
+  // A drag, pinch or background preview is recorded once, when it ends.
+  const history = useUndoRedo(storyDoc, applyStoryPatch, { describe: describeStoryEdit, paused: gesturing || panel?.t === 'background' });
+  // The draw toolbar has its own undo. When the newest edit is a stroke it goes through the shared
+  // stacks, so redo still works; otherwise it just erases the last stroke.
+  const undoStroke = () => {
+    if (history.nextUndo?.changedKeys.includes('drawings')) { return history.undo(); }
+    setDrawings(strokes => strokes.slice(0, -1));
   };
 
   // ---- sticker ops
@@ -462,6 +492,7 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
               onChange={p => update(s.id, p)}
               onTap={() => tapSticker(s)}
               onDrag={setDragging}
+              onGesture={setGesturing}
             />
           ))}
           {links.map(l => (
@@ -471,6 +502,7 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
               width={cardW}
               height={cardH}
               onMove={(x, y) => setLinks(list => list.map(k => (k.id === l.id ? { ...k, x, y } : k)))}
+              onGesture={setGesturing}
               onSize={(w, h) => (linkSizes.current[l.id] = [w / cardW, h / cardH])}
             />
           ))}
@@ -511,6 +543,7 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
                 <Pressable onPress={() => setRailOpen(!railOpen)} style={styles.railBtn} accessibilityLabel={railOpen ? 'Show fewer tools' : 'Show more tools'}>
                   <View style={[styles.railIcon, { width: disc, height: 6.6 * u, borderRadius: 3.3 * u }]}><ChevronIcon size={4.6 * u} up={railOpen} /></View>
                 </Pressable>
+                <UndoRedoButtons history={history} size={disc} />
               </View>
               <TextInput
                 value={caption}
@@ -589,7 +622,7 @@ export function StoryComposer({ source, draft, avatarUrl, people = [], closeFrie
         {panel?.t === 'draw' && (
           <DrawToolbar
             tool={brush} setTool={setBrush} color={brushColor} setColor={setBrushColor} size={brushSize} setSize={setBrushSize}
-            canUndo={drawings.length > 0} onUndo={() => setDrawings(l => l.slice(0, -1))} onDone={() => setPanel(null)}
+            canUndo={drawings.length > 0} onUndo={undoStroke} onDone={() => setPanel(null)}
           />
         )}
         {panel?.t === 'more' && (
